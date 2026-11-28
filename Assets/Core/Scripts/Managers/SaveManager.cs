@@ -166,6 +166,14 @@ namespace PowerPulse.Core
             data.MusicVolume = Mathf.Clamp01(data.MusicVolume);
             data.SfxVolume = Mathf.Clamp01(data.SfxVolume);
 
+            // Auto-reset if settings look corrupted (all volumes near zero + muted)
+            // This handles previously corrupted PlayerPrefs
+            bool allVolumesZero = data.MasterVolume < 0.01f && data.MusicVolume < 0.01f && data.SfxVolume < 0.01f;
+            if (allVolumesZero && data.IsMuted)
+            {
+                return new SettingsData();
+            }
+
             return data;
         }
 

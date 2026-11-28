@@ -112,6 +112,9 @@ namespace PowerPulse.Core
         [SerializeField, Tooltip("Mute toggle.")]
         private Toggle m_MuteToggle;
 
+        /// <summary>Prevents ApplyOptionsToAudio from firing when programmatically setting slider values.</summary>
+        private bool m_IsApplyingSettings = false;
+
         [SerializeField, Tooltip("Controls button on the options panel.")]
         private Button m_ControlsButton;
 
@@ -180,19 +183,6 @@ namespace PowerPulse.Core
 
             ResolveActions();
             BindButtons();
-
-            // Diagnostic: Check for UIHoverSound components on all buttons
-            var hoverSounds = GetComponentsInChildren<UIHoverSound>(true);
-            Debug.Log($"[UIManager] Awake: Found {hoverSounds.Length} UIHoverSound components on buttons");
-            foreach (var hs in hoverSounds)
-            {
-                Debug.Log($"[UIManager]   - {hs.gameObject.name}: component found");
-            }
-
-            // Diagnostic: Check for EventSystem and GraphicRaycaster
-            var eventSystem = Object.FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>();
-            var graphicRaycaster = Object.FindAnyObjectByType<UnityEngine.UI.GraphicRaycaster>();
-            Debug.Log($"[UIManager] Awake: EventSystem={(eventSystem != null ? "FOUND" : "MISSING")}, GraphicRaycaster={(graphicRaycaster != null ? "FOUND" : "MISSING")}");
         }
 
         private void OnEnable()
@@ -306,10 +296,14 @@ namespace PowerPulse.Core
                 return;
             }
 
+            m_IsApplyingSettings = true;
+
             if (m_MasterSlider != null) m_MasterSlider.value = PercentFromNormalized(settings.MasterVolume);
             if (m_MusicSlider != null) m_MusicSlider.value = PercentFromNormalized(settings.MusicVolume);
             if (m_SfxSlider != null) m_SfxSlider.value = PercentFromNormalized(settings.SfxVolume);
             if (m_MuteToggle != null) m_MuteToggle.isOn = settings.IsMuted;
+
+            m_IsApplyingSettings = false;
         }
 
         /// <inheritdoc />
@@ -349,28 +343,26 @@ namespace PowerPulse.Core
         private void BindButtons()
         {
             if (m_PauseButton != null)
-            {
-                // Prevent Automatic navigation from causing IndexOutOfRangeException
-                // in Selectable.OnDisable when the button is selected and disabled.
-                m_PauseButton.navigation = new Navigation { mode = Navigation.Mode.None };
-                m_PauseButton.onClick.AddListener(() => 
-                { 
-                    Debug.Log("[UIManager] Pause button clicked");
-                    m_AudioService?.PlaySfx(SfxId.UI_Pause); 
-                    GameFlow()?.Pause(); 
-                });
-            }
-            if (m_PlayButton != null) m_PlayButton.onClick.AddListener(() => { m_AudioService?.PlaySfx(SfxId.UI_Click); StartGame(); });
-            if (m_OptionsButton != null) m_OptionsButton.onClick.AddListener(() => { m_AudioService?.PlaySfx(SfxId.UI_Click); ShowOptions(); });
-            if (m_CreditsButton != null) m_CreditsButton.onClick.AddListener(() => { m_AudioService?.PlaySfx(SfxId.UI_Click); ShowOverlay(UIPanel.Credits); });
-            if (m_QuitButton != null) m_QuitButton.onClick.AddListener(() => { m_AudioService?.PlaySfx(SfxId.UI_Click); QuitGame(); });
+                        {
+                            // Prevent Automatic navigation from causing IndexOutOfRangeException
+                            // in Selectable.OnDisable when the button is selected and disabled.
+                            m_PauseButton.navigation = new Navigation { mode = Navigation.Mode.None };
+                            m_PauseButton.onClick.AddListener(() =>
+                            {
+                                m_AudioService?.PlaySfx(SfxId.UI_Pause);
+                                GameFlow()?.Pause();
+                            });
+                        }
+                        if (m_PlayButton != null) m_PlayButton.onClick.AddListener(() => { m_AudioService?.PlaySfx(SfxId.UI_Click); StartGame(); });
+                        if (m_OptionsButton != null) m_OptionsButton.onClick.AddListener(() => { m_AudioService?.PlaySfx(SfxId.UI_Click); ShowOptions(); });
+                        if (m_CreditsButton != null) m_CreditsButton.onClick.AddListener(() => { m_AudioService?.PlaySfx(SfxId.UI_Click); ShowOverlay(UIPanel.Credits); });
+                        if (m_QuitButton != null) m_QuitButton.onClick.AddListener(() => { m_AudioService?.PlaySfx(SfxId.UI_Click); QuitGame(); });
 
-            if (m_ResumeButton != null) m_ResumeButton.onClick.AddListener(() => 
-            { 
-                Debug.Log("[UIManager] Resume button clicked");
-                m_AudioService?.PlaySfx(SfxId.UI_Unpause); 
-                GameFlow()?.Resume(); 
-            });
+                        if (m_ResumeButton != null) m_ResumeButton.onClick.AddListener(() =>
+                        {
+                            m_AudioService?.PlaySfx(SfxId.UI_Unpause);
+                            GameFlow()?.Resume();
+                        });
             if (m_PauseOptionsButton != null) m_PauseOptionsButton.onClick.AddListener(() => { m_AudioService?.PlaySfx(SfxId.UI_Click); ShowOptions(); });
             if (m_PauseMenuButton != null) m_PauseMenuButton.onClick.AddListener(() => { m_AudioService?.PlaySfx(SfxId.UI_Click); GameFlow()?.GoToMenu(); });
 
@@ -388,10 +380,10 @@ namespace PowerPulse.Core
 
         private void BindOptionsInputs()
         {
-            if (m_MasterSlider != null) m_MasterSlider.onValueChanged.AddListener(_ => ApplyOptionsToAudio());
-            if (m_MusicSlider != null) m_MusicSlider.onValueChanged.AddListener(_ => ApplyOptionsToAudio());
-            if (m_SfxSlider != null) m_SfxSlider.onValueChanged.AddListener(_ => ApplyOptionsToAudio());
-            if (m_MuteToggle != null) m_MuteToggle.onValueChanged.AddListener(_ => ApplyOptionsToAudio());
+            if (m_MasterSlider != null) m_MasterSlider.onValueChanged.AddListener(_ => { if (!m_IsApplyingSettings) ApplyOptionsToAudio(); });
+            if (m_MusicSlider != null) m_MusicSlider.onValueChanged.AddListener(_ => { if (!m_IsApplyingSettings) ApplyOptionsToAudio(); });
+            if (m_SfxSlider != null) m_SfxSlider.onValueChanged.AddListener(_ => { if (!m_IsApplyingSettings) ApplyOptionsToAudio(); });
+            if (m_MuteToggle != null) m_MuteToggle.onValueChanged.AddListener(_ => { if (!m_IsApplyingSettings) ApplyOptionsToAudio(); });
         }
 
         /// <summary>
@@ -539,15 +531,11 @@ namespace PowerPulse.Core
                 pausePressed = true;
                 if (m_GameManager != null && m_GameManager.CurrentState == GameState.Playing)
                 {
-                    // Pause via ESC - play SFX
-                    Debug.Log("[UIManager] Pause via ESC");
                     m_AudioService?.PlaySfx(SfxId.UI_Pause);
                     GameFlow()?.Pause();
                 }
                 else if (m_GameManager != null && m_GameManager.CurrentState == GameState.Paused)
                 {
-                    // Unpause via ESC - play SFX
-                    Debug.Log("[UIManager] Resume via ESC");
                     m_AudioService?.PlaySfx(SfxId.UI_Unpause);
                     GameFlow()?.Resume();
                 }
@@ -690,6 +678,11 @@ namespace PowerPulse.Core
 
         private void ApplyOptionsToAudio()
         {
+            if (m_IsApplyingSettings)
+            {
+                return;
+            }
+
             SettingsData settings = CollectSettings();
 
             m_SaveService?.SetSettings(settings);

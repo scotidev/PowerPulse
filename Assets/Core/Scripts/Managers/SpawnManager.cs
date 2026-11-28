@@ -713,13 +713,11 @@ namespace PowerPulse.Core
 
             if (nearestBehind <= clearanceAhead)
             {
-                Debug.Log($"[SpawnManager] Spawn blocked: portal {nearestBehind:0} m behind the spawn point ({spawnZ:0} m), needs {clearanceAhead:0} m.");
                 return false;
             }
 
             if (nearestAhead <= clearanceBehind)
             {
-                Debug.Log($"[SpawnManager] Spawn blocked: portal {nearestAhead:0} m ahead of the spawn point ({spawnZ:0} m), needs {clearanceBehind:0} m.");
                 return false;
             }
 
@@ -897,47 +895,45 @@ namespace PowerPulse.Core
                     {
                         if (!laneOccupied[lane])
                         {
-                            return lane;
-                        }
-                    }
+                                            return lane;
+                                        }
+                                    }
 
-                    Debug.LogWarning($"[SpawnManager] NO FREE LANE at Z={z:0}! All {m_LaneCount} lanes occupied by obstacles near this Z.");
-                    return -1; // All lanes occupied
-                }
+                                    // All lanes occupied
+                                    return -1;
+                                }
 
-        /// <summary>
-        /// Spawns a single obstacle in a valid lane for its width.
-        /// </summary>
-        private void SpawnSingleObstacle(GameObject prefab)
-        {
-            // Get cached width (populated in PrewarmObstacles after Obstacle.Awake auto-detected Size)
-            int widthInLanes = 1;
-            if (m_ObstacleWidthCache.TryGetValue(prefab, out int cachedWidth))
-            {
-                widthInLanes = cachedWidth;
-            }
-            else
-            {
-                // Fallback: read from prefab directly (shouldn't happen if prewarm ran)
-                Obstacle obstacleComponent = prefab.GetComponent<Obstacle>();
-                if (obstacleComponent != null && obstacleComponent.Size.x > 0f)
-                {
-                    widthInLanes = Mathf.Max(1, Mathf.RoundToInt(obstacleComponent.Size.x / m_LaneWidth));
-                    m_ObstacleWidthCache[prefab] = widthInLanes;
-                    Debug.LogWarning($"[SpawnManager]   Cache miss for {prefab.name}, read Size.x={obstacleComponent.Size.x:F2} -> {widthInLanes} lane(s)");
-                }
-                else
-                {
-                    Debug.LogWarning($"[SpawnManager]   No cached width for {prefab.name}, defaulting to 1 lane");
-                }
-            }
+                                /// <summary>
+                                /// Spawns a single obstacle in a valid lane for its width.
+                                /// </summary>
+                                private void SpawnSingleObstacle(GameObject prefab)
+                                {
+                                    // Get cached width (populated in PrewarmObstacles after Obstacle.Awake auto-detected Size)
+                                    int widthInLanes = 1;
+                                    if (m_ObstacleWidthCache.TryGetValue(prefab, out int cachedWidth))
+                                    {
+                                        widthInLanes = cachedWidth;
+                                    }
+                                    else
+                                    {
+                                        // Fallback: read from prefab directly (shouldn't happen if prewarm ran)
+                                        Obstacle obstacleComponent = prefab.GetComponent<Obstacle>();
+                                        if (obstacleComponent != null && obstacleComponent.Size.x > 0f)
+                                        {
+                                            widthInLanes = Mathf.Max(1, Mathf.RoundToInt(obstacleComponent.Size.x / m_LaneWidth));
+                                            m_ObstacleWidthCache[prefab] = widthInLanes;
+                                        }
+                                        else
+                                        {
+                                            // No cached width
+                                        }
+                                    }
 
-            int[] validLanes = GetValidLanesForWidth(widthInLanes);
-            if (validLanes.Length == 0)
-            {
-                Debug.LogWarning($"[SpawnManager] No valid lanes for obstacle width {widthInLanes}. Skipping spawn.");
-                return;
-            }
+                                    int[] validLanes = GetValidLanesForWidth(widthInLanes);
+                                    if (validLanes.Length == 0)
+                                    {
+                                        return;
+                                    }
 
             // Pick random valid STARTING lane
             int startLane = validLanes[Random.Range(0, validLanes.Length)];

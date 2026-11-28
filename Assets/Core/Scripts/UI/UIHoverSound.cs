@@ -45,8 +45,6 @@ namespace PowerPulse.UI
                 return;
             }
 
-            Debug.Log($"[UIHoverSound] OnPointerEnter triggered on {gameObject.name}");
-
             // Always use catalog - centralized audio (SRP)
             audioService.PlaySfx(SfxId.UI_Hover);
         }

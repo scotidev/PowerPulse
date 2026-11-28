@@ -7,6 +7,38 @@ and this project follows Semantic Versioning when versioned releases are created
 
 Entries are grouped by implementation phase, newest first.
 
+## Fase 14 — Sistema de Áudio Completo & Polish Final
+
+### Added
+- **Sistema de áudio centralizado**: `SO_AudioCatalog` (ScriptableObject) como fonte única de verdade para todas as músicas e SFX, com `MusicId` e `SfxId` enums para type-safety em tempo de compilação.
+- **AudioManager robusto**: dual `AudioSource` para crossfade de música (unscaled time para funcionar durante pause), pool de 8 `AudioSource` para SFX, fonte dedicada para tick do `CollectAllColors` com pitch modulado (1.0 → 2.5), roteamento via `AudioMixer` (Master/Music/SFX).
+- **Música de gameplay embaralhada**: 3 tracks (Gameplay_1/2/3) sorteadas sem repetição imediata (Fisher-Yates shuffle com reshuffle automático), música de Menu e Death separadas.
+- **Sequência de morte sincronizada**: na colisão → fade out gameplay music (configurável) + SFX sequencial (Hit → delay → Inflate → delay → Explode), tela GameOver → fade in Death music. Tudo configurável via `Config_VFX` (`DeathInflateSfxDuration`, `DeathWaitForInflateSfx`, delays, fade durations).
+- **SFX de UI completos**: Click (todos botões), Hover (`UIHoverSound` component, usa catálogo `SfxId.UI_Hover`), Pause/Unpause (botão + tecla ESC).
+- **Controle de volume via Options**: sliders 0-100 vinculados aos parâmetros expostos do `AudioMixer` (Master/Music/SFX), Mute toggle, persistência em `PlayerPrefs` JSON via `SaveManager`.
+- **Config_VFX expandido**: campos de timing de morte (`DeathInflateSfxDuration`, `DeathWaitForInflateSfx`, `DeathHitDelay`, `DeathInflateDelay`, `DeathExplodeDelay`, `DeathMusicFadeOut/InDuration`) + auto-sync com VFX (ExpansionDuration = DeathInflateSfxDuration).
+
+### Changed
+- **UIHoverSound simplificado (SRP)**: removido campo de clip customizado, volume, pitch — agora usa **apenas catálogo** (`SfxId.UI_Hover`).
+- **Pause/Unpause via ESC**: adicionados SFX no `ReadUIInput` além dos botões do HUD.
+- **Defaults de volume**: `SettingsData` inicia em 50% (0.5f) ao invés de 100%, sliders no Inspector configurados com Min=0/Max=100.
+- **SaveManager robusto**: `Sanitize` detecta saves corrompidos (volumes ≈ 0 + muted) e reseta para defaults silenciosamente.
+- **Bootstraper limpo**: passa mixer para `AudioManager.Initialize`, carrega `Config_VFX` e `AudioCatalog` do `BootstrapConfig`.
+- **Logs de diagnóstico removidos**: mantidos apenas warnings/errors essenciais (mixer missing, catalog null, SFX não encontrado).
+
+### Fixed
+- **SFX paravam após abrir/fechar Options**: causado por sliders com Max=1 (padrão Unity) vs código esperando 0-100. Corrigido setando Max=100 nos sliders e defaults 0.5f.
+- **Muted=true + volumes=0 no PlayerPrefs**: save corrompido persistia e era aplicado ao fechar Options. `SaveManager.Sanitize` agora detecta e reseta.
+- **AudioManager destruído no boot**: `DontDestroyOnLoad` garantido no Bootstraper; mixer passado corretamente no Initialize.
+- **Música de gameplay sempre a mesma**: shuffle deck agora embaralhado no `Initialize()` + `s_GameplayMusicStarted` evita double-play no scene load.
+- **Death music timing**: não toca na colisão, só quando tela GameOver aparece (`GameFlow.HandleStateChanged(GameOver)`).
+- **Power-up SFX loop na morte**: `ScoreManager.Die()` para tick e chama `PlayDeathSequence()` sequencial.
+- **UIHoverSound não funcionava**: EventSystem/GraphicRaycaster verificados, componente adicionado nos botões do prefab UIManager.
+
+### Removed
+- Campo `m_CustomHoverClip`, `m_UseCatalogHoverSound`, `m_Volume`, `m_Pitch` do `UIHoverSound` (viola SRP).
+- Todos os logs de diagnóstico verbosos (Awake, Initialize, Crossfade, FadeIn/Out, PlaySfx, DeathSequence, ApplyOptionsToAudio, ValidateMixer, ShuffleDeck, ReadUIInput, BindButtons).
+
 ## Fase 13 — Visual polish, power-up VFX, spawn fixes & emission control
 
 ### Added

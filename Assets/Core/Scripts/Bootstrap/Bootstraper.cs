@@ -70,23 +70,16 @@ namespace PowerPulse.Core
                         {
                             Debug.LogWarning("[Bootstraper] VFXSettings (Config_VFX) not found in Resources. Death timing will use defaults.");
                         }
-                        else
-                        {
-                            Debug.Log($"[Bootstraper] VFXSettings loaded: {vfxConfig.name}");
-                            Debug.Log($"[Bootstraper]   ExpansionDuration: {vfxConfig.ExpansionDuration}s");
-                            Debug.Log($"[Bootstraper]   DeathInflateSfxDuration: {vfxConfig.DeathInflateSfxDuration}s");
-                            Debug.Log($"[Bootstraper]   DeathWaitForInflateSfx: {vfxConfig.DeathWaitForInflateSfx}");
-                        }
 
                         // Initialize with catalog from BootstrapConfig
                         if (config != null && config.AudioCatalog != null)
                         {
-                            audioManager.Initialize(config.AudioCatalog, vfxConfig: vfxConfig);
+                            audioManager.Initialize(config.AudioCatalog, audioManager.GetMixer(), vfxConfig: vfxConfig);
                         }
                         else
                         {
                             Debug.LogWarning("[Bootstraper] AudioCatalog not set in BootstrapConfig. AudioManager will not have clips.");
-                            audioManager.Initialize(null, vfxConfig: vfxConfig);
+                            audioManager.Initialize(null, audioManager.GetMixer(), vfxConfig: vfxConfig);
                         }
 
                         ServiceLocator.Current.Register<IAudioService>(audioManager);

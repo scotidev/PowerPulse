@@ -54,8 +54,6 @@ namespace PowerPulse.Core
 
             GameObject flowObject = new GameObject("GameFlow");
             flowObject.AddComponent<GameFlow>();
-
-            Debug.Log($"[SceneFlowBootstrap] GameFlow created in the '{sceneName}' scene.");
         }
     }
 }

@@ -9,13 +9,13 @@ namespace PowerPulse.Core
     public class SettingsData
     {
         /// <summary>Master volume, normalized between 0 and 1.</summary>
-        public float MasterVolume = 1f;
+        public float MasterVolume = 0.5f;
 
         /// <summary>Music volume, normalized between 0 and 1.</summary>
-        public float MusicVolume = 1f;
+        public float MusicVolume = 0.5f;
 
         /// <summary>SFX volume, normalized between 0 and 1.</summary>
-        public float SfxVolume = 1f;
+        public float SfxVolume = 0.5f;
 
         /// <summary>Whether the audio output is muted.</summary>
         public bool IsMuted;

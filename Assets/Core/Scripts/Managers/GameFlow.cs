@@ -54,7 +54,6 @@ namespace PowerPulse.Core
             if (m_GameManager != null)
             {
                 m_GameManager.StateChanged += HandleStateChanged;
-                Debug.Log($"[GameFlow] OnEnable: Subscribed to StateChanged, CurrentState={m_GameManager.CurrentState}");
 
                 // The game can already be in a state (MainMenu on boot, or a
                 // reloaded scene in any other state). No StateChanged event is
@@ -174,40 +173,33 @@ namespace PowerPulse.Core
             switch (state)
             {
                 case GameState.MainMenu:
-                    // Crossfade to menu music when returning to menu
-                    Debug.Log($"[GameFlow] State=MainMenu: Crossfading to Menu music, AudioService={(m_AudioService != null ? "OK" : "NULL")}");
-                    m_AudioService?.CrossfadeTo(MusicId.Menu);
-                    break;
+                                    // Crossfade to menu music when returning to menu
+                                    m_AudioService?.CrossfadeTo(MusicId.Menu);
+                                    break;
 
-                case GameState.Playing:
-                    // Start gameplay music when run begins - only on first transition to Playing
-                    if (!s_GameplayMusicStarted && m_AudioService != null)
-                    {
-                        MusicId nextTrack = m_AudioService.GetNextGameplayTrack();
-                        Debug.Log($"[GameFlow] State=Playing (first time): Starting gameplay music with track={nextTrack}");
-                        m_AudioService.CrossfadeTo(nextTrack);
-                        s_GameplayMusicStarted = true;
-                    }
-                    else if (m_AudioService == null)
-                    {
-                        Debug.LogError($"[GameFlow] State=Playing: AudioService is NULL! Cannot start gameplay music.");
-                    }
-                    else if (s_GameplayMusicStarted)
-                    {
-                        Debug.Log($"[GameFlow] State=Playing: s_GameplayMusicStarted=true, NOT starting new music (already playing)");
-                    }
-                    break;
+                                case GameState.Playing:
+                                    // Start gameplay music when run begins - only on first transition to Playing
+                                    if (!s_GameplayMusicStarted && m_AudioService != null)
+                                    {
+                                        MusicId nextTrack = m_AudioService.GetNextGameplayTrack();
+                                        m_AudioService.CrossfadeTo(nextTrack);
+                                        s_GameplayMusicStarted = true;
+                                    }
+                                    else if (m_AudioService == null)
+                                    {
+                                        Debug.LogError($"[GameFlow] State=Playing: AudioService is NULL! Cannot start gameplay music.");
+                                    }
+                                    break;
 
-                case GameState.GameOver:
-                    // Death SFX sequence already played by ScoreManager.Die()
-                    // Fade in death music when GameOver screen appears
-                    Debug.Log($"[GameFlow] State=GameOver: Calling FadeInDeathMusic(1f), AudioService={(m_AudioService != null ? "OK" : "NULL")}");
-                    m_AudioService?.FadeInDeathMusic(1f);
-                    break;
+                                case GameState.GameOver:
+                                    // Death SFX sequence already played by ScoreManager.Die()
+                                    // Fade in death music when GameOver screen appears
+                                    m_AudioService?.FadeInDeathMusic(1f);
+                                    break;
 
-                case GameState.Paused:
-                    // No music change for pause
-                    break;
+                                case GameState.Paused:
+                                    // No music change for pause
+                                    break;
             }
         }
 

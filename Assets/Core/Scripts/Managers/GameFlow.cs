@@ -54,7 +54,8 @@ namespace PowerPulse.Core
             if (m_GameManager != null)
             {
                 m_GameManager.StateChanged += HandleStateChanged;
-                
+                Debug.Log($"[GameFlow] OnEnable: Subscribed to StateChanged, CurrentState={m_GameManager.CurrentState}");
+
                 // The game can already be in a state (MainMenu on boot, or a
                 // reloaded scene in any other state). No StateChanged event is
                 // raised for the current state, so we have to apply the correct
@@ -174,6 +175,7 @@ namespace PowerPulse.Core
             {
                 case GameState.MainMenu:
                     // Crossfade to menu music when returning to menu
+                    Debug.Log($"[GameFlow] State=MainMenu: Crossfading to Menu music, AudioService={(m_AudioService != null ? "OK" : "NULL")}");
                     m_AudioService?.CrossfadeTo(MusicId.Menu);
                     break;
 
@@ -182,6 +184,7 @@ namespace PowerPulse.Core
                     if (!s_GameplayMusicStarted && m_AudioService != null)
                     {
                         MusicId nextTrack = m_AudioService.GetNextGameplayTrack();
+                        Debug.Log($"[GameFlow] State=Playing (first time): Starting gameplay music with track={nextTrack}");
                         m_AudioService.CrossfadeTo(nextTrack);
                         s_GameplayMusicStarted = true;
                     }
@@ -189,11 +192,17 @@ namespace PowerPulse.Core
                     {
                         Debug.LogError($"[GameFlow] State=Playing: AudioService is NULL! Cannot start gameplay music.");
                     }
+                    else if (s_GameplayMusicStarted)
+                    {
+                        Debug.Log($"[GameFlow] State=Playing: s_GameplayMusicStarted=true, NOT starting new music (already playing)");
+                    }
                     break;
 
                 case GameState.GameOver:
-                    // Death sequence is handled by ScoreManager.PlayDeathSequence()
-                    // which crossfades to death music and plays SFX
+                    // Death SFX sequence already played by ScoreManager.Die()
+                    // Fade in death music when GameOver screen appears
+                    Debug.Log($"[GameFlow] State=GameOver: Calling FadeInDeathMusic(1f), AudioService={(m_AudioService != null ? "OK" : "NULL")}");
+                    m_AudioService?.FadeInDeathMusic(1f);
                     break;
 
                 case GameState.Paused:

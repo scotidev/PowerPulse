@@ -37,10 +37,6 @@ namespace PowerPulse.Core
         private const float c_TickPitchStart = 1f;
         private const float c_TickPitchEnd = 2.5f;
 
-        /// <summary>Delays between death SFX sequence (seconds).</summary>
-        private const float c_DeathHitToInflateDelay = 0.15f;
-        private const float c_DeathInflateToExplodeDelay = 0.2f;
-
         #endregion
 
         #region SERIALIZED FIELDS
@@ -73,6 +69,10 @@ namespace PowerPulse.Core
         [Header("Catalog")]
         [SerializeField, Tooltip("Audio catalog with all clips and default settings. Set by Bootstraper.")]
         private SO_AudioCatalog m_Catalog;
+
+        [Header("VFX Config")]
+        [SerializeField, Tooltip("VFX config with death sequence timing. Loaded from Resources if not set.")]
+        private Config_VFX m_VfxConfig;
 
         #endregion
 
@@ -107,10 +107,12 @@ namespace PowerPulse.Core
 
         private void Awake()
         {
+            Debug.Log($"[AudioManager] === AWAKE === GameObject: {gameObject.name}");
             BuildSfxPool();
             CreateMusicSources();
             CreateTickSource();
             ValidateMixer();
+            Debug.Log($"[AudioManager] Awake complete. MusicSourceA: {m_MusicSourceA != null}, MusicSourceB: {m_MusicSourceB != null}, TickSource: {m_TickSource != null}, SFXPoolSize: {m_SfxPool.Count}");
         }
 
         private void OnDestroy()
@@ -132,14 +134,52 @@ namespace PowerPulse.Core
         /// </summary>
         /// <param name="catalog">Audio catalog with all clips.</param>
         /// <param name="mixer">Audio mixer (optional, will load from Resources if null).</param>
-        public void Initialize(SO_AudioCatalog catalog, AudioMixer mixer = null)
+        /// <param name="vfxConfig">VFX config with death sequence timing (optional).</param>
+        public void Initialize(SO_AudioCatalog catalog, AudioMixer mixer = null, Config_VFX vfxConfig = null)
         {
+            Debug.Log($"[AudioManager] === INITIALIZE === Catalog: {(catalog != null ? catalog.name : "NULL")}, Mixer: {(mixer != null ? mixer.name : "NULL")}, VFXConfig: {(vfxConfig != null ? vfxConfig.name : "NULL")}");
             m_Catalog = catalog;
+            m_VfxConfig = vfxConfig;
             if (mixer != null)
             {
                 m_Mixer = mixer;
+                Debug.Log($"[AudioManager] Mixer assigned from parameter: {m_Mixer.name}");
             }
             ValidateMixer();
+
+            // Shuffle gameplay deck on initialization so first track is random
+            ShuffleDeck();
+
+            if (m_Catalog != null)
+            {
+                Debug.Log($"[AudioManager] Catalog initialized. MusicTracks: {m_Catalog.MusicTracks?.Length ?? 0}, SfxEntries: {m_Catalog.SfxEntries?.Length ?? 0}");
+                for (int i = 0; i < m_Catalog.MusicTracks?.Length; i++)
+                {
+                    var t = m_Catalog.MusicTracks[i];
+                    Debug.Log($"[AudioManager]   MusicTrack[{i}]: Id={t.Id}, Clip={(t.Clip != null ? t.Clip.name : "NULL")}, Loop={t.Loop}, Vol={t.DefaultVolume}");
+                }
+            }
+            else
+            {
+                Debug.LogError($"[AudioManager] CATALOG IS NULL AFTER INITIALIZE!");
+            }
+
+            if (m_VfxConfig != null)
+            {
+                Debug.Log($"[AudioManager] VFX Config loaded: {m_VfxConfig.name}");
+                Debug.Log($"[AudioManager]   DeathMusicFadeOutDuration: {m_VfxConfig.DeathMusicFadeOutDuration}s");
+                Debug.Log($"[AudioManager]   DeathMusicFadeInDuration: {m_VfxConfig.DeathMusicFadeInDuration}s");
+                Debug.Log($"[AudioManager]   DeathHitDelay: {m_VfxConfig.DeathHitDelay}s");
+                Debug.Log($"[AudioManager]   DeathInflateDelay: {m_VfxConfig.DeathInflateDelay}s");
+                Debug.Log($"[AudioManager]   DeathExplodeDelay: {m_VfxConfig.DeathExplodeDelay}s");
+                Debug.Log($"[AudioManager]   DeathInflateSfxDuration: {m_VfxConfig.DeathInflateSfxDuration}s");
+                Debug.Log($"[AudioManager]   DeathWaitForInflateSfx: {m_VfxConfig.DeathWaitForInflateSfx}");
+                Debug.Log($"[AudioManager]   WaitForSFXBeforeDeathMusic: {m_VfxConfig.WaitForSFXBeforeDeathMusic}");
+            }
+            else
+            {
+                Debug.LogWarning($"[AudioManager] VFX Config NOT SET - using defaults");
+            }
         }
 
         private void BuildSfxPool()
@@ -256,6 +296,8 @@ namespace PowerPulse.Core
 
         public void CrossfadeTo(MusicId targetId, float duration = c_DefaultCrossfadeDuration)
         {
+            Debug.Log($"[AudioManager] CrossfadeTo START: target={targetId}, duration={duration}s, currentTrack={m_CurrentMusicId}, activePlaying={m_ActiveMusicSource.isPlaying}");
+
             if (m_Catalog == null)
             {
                 Debug.LogError($"[AudioManager] CrossfadeTo FAILED: Catalog not initialized!");
@@ -269,8 +311,11 @@ namespace PowerPulse.Core
                 return;
             }
 
+            Debug.Log($"[AudioManager] CrossfadeTo: targetClip={track.Clip.name}, loop={track.Loop}, defaultVol={track.DefaultVolume}");
+
             if (m_CrossfadeRoutine != null)
             {
+                Debug.Log($"[AudioManager] CrossfadeTo: stopping existing crossfade routine");
                 StopCoroutine(m_CrossfadeRoutine);
             }
 
@@ -295,12 +340,75 @@ namespace PowerPulse.Core
         {
             if (m_DeckIndex >= m_GameplayDeck.Count)
             {
+                Debug.Log($"[AudioManager] GetNextGameplayTrack: Deck exhausted, reshuffling");
                 ShuffleDeck();
             }
 
             MusicId next = m_GameplayDeck[m_DeckIndex];
             m_DeckIndex++;
+            Debug.Log($"[AudioManager] GetNextGameplayTrack: returning {next} (index {m_DeckIndex}/{m_GameplayDeck.Count}), deck={string.Join(",", m_GameplayDeck)}");
             return next;
+        }
+
+        /// <summary>
+        /// Fades out the currently playing gameplay music (called on collision/death).
+        /// Does not start any new music - just fades out current.
+        /// </summary>
+        /// <param name="duration">Fade out duration in seconds. Uses Config_VFX if not specified.</param>
+        public void FadeOutGameplayMusic(float duration = -1f)
+        {
+            float fadeDuration = duration > 0f ? duration : (m_VfxConfig != null ? m_VfxConfig.DeathMusicFadeOutDuration : 1.5f);
+            Debug.Log($"[AudioManager] FadeOutGameplayMusic START: duration={fadeDuration}s, currentTrack={m_CurrentMusicId}, activeSourcePlaying={m_ActiveMusicSource.isPlaying}");
+
+            if (m_CrossfadeRoutine != null)
+            {
+                Debug.Log($"[AudioManager] FadeOutGameplayMusic: stopping existing crossfade routine");
+                StopCoroutine(m_CrossfadeRoutine);
+                m_CrossfadeRoutine = null;
+            }
+
+            // Fade out active music source to 0
+            m_CrossfadeRoutine = StartCoroutine(FadeOutRoutine(m_ActiveMusicSource, fadeDuration));
+        }
+
+        /// <summary>
+        /// Fades in the death music (called when GameOver screen appears).
+        /// </summary>
+        /// <param name="duration">Fade in duration in seconds. Uses Config_VFX if not specified.</param>
+        public void FadeInDeathMusic(float duration = -1f)
+        {
+            float fadeDuration = duration > 0f ? duration : (m_VfxConfig != null ? m_VfxConfig.DeathMusicFadeInDuration : 1f);
+            Debug.Log($"[AudioManager] FadeInDeathMusic START: duration={fadeDuration}s, currentTrack={m_CurrentMusicId}");
+
+            if (m_Catalog == null)
+            {
+                Debug.LogError("[AudioManager] FadeInDeathMusic FAILED: Catalog not initialized!");
+                return;
+            }
+
+            var track = m_Catalog.GetMusicTrack(MusicId.Death);
+            if (track == null || track.Clip == null)
+            {
+                Debug.LogError("[AudioManager] FadeInDeathMusic FAILED: Death music track not found or clip missing in catalog!");
+                return;
+            }
+
+            Debug.Log($"[AudioManager] FadeInDeathMusic: target track='{track.Clip.name}', loop={track.Loop}, defaultVol={track.DefaultVolume}");
+
+            if (m_CrossfadeRoutine != null)
+            {
+                Debug.Log($"[AudioManager] FadeInDeathMusic: stopping existing crossfade routine");
+                StopCoroutine(m_CrossfadeRoutine);
+            }
+
+            // Prepare next source with death music
+            m_NextMusicSource.clip = track.Clip;
+            m_NextMusicSource.loop = track.Loop;
+            m_NextMusicSource.volume = 0f;
+            m_NextMusicSource.Play();
+
+            // Fade in
+            m_CrossfadeRoutine = StartCoroutine(FadeInRoutine(m_NextMusicSource, track.DefaultVolume, fadeDuration));
         }
 
         #endregion
@@ -309,6 +417,8 @@ namespace PowerPulse.Core
 
         public void PlaySfx(SfxId id)
         {
+            Debug.Log($"[AudioManager] PlaySfx: id={id}");
+            
             if (m_Catalog == null)
             {
                 Debug.LogWarning("[AudioManager] PlaySfx: Catalog not initialized.");
@@ -316,13 +426,16 @@ namespace PowerPulse.Core
             }
 
             var entry = m_Catalog.GetSfxEntry(id);
-            if (entry == null || entry.Clip == null)
-            {
-                Debug.LogWarning($"[AudioManager] PlaySfx: SFX {id} not found or clip missing in catalog.");
-                return;
-            }
+                        if (entry == null || entry.Clip == null)
+                        {
+                            Debug.LogWarning($"[AudioManager] PlaySfx: SFX {id} not found or clip missing in catalog.");
+                            return;
+                        }
 
-            PlaySfxRaw(entry.Clip, entry.DefaultVolume, entry.DefaultPitch, entry.MixerGroup);
+                        string clipName = entry.Clip != null ? entry.Clip.name : "NULL_CLIP";
+                        string mixerName = entry.MixerGroup != null ? entry.MixerGroup.name : "none";
+                        Debug.Log($"[AudioManager] PlaySfx: Playing clip={clipName}, vol={entry.DefaultVolume}, pitch={entry.DefaultPitch}, mixerGroup={mixerName}");
+                        PlaySfxRaw(entry.Clip, entry.DefaultVolume, entry.DefaultPitch, entry.MixerGroup);
         }
 
         public void PlaySfxRaw(AudioClip clip, float volume = 1f, float pitch = 1f)
@@ -403,10 +516,11 @@ namespace PowerPulse.Core
 
         public void PlayDeathSequence()
         {
-            // 1. Crossfade to death music
-            CrossfadeTo(MusicId.Death, c_DefaultCrossfadeDuration);
-
-            // 2. Play death SFX sequence with delays
+            Debug.Log($"[AudioManager] PlayDeathSequence START: VFXConfig={(m_VfxConfig != null ? m_VfxConfig.name : "NULL")}");
+            
+            // Play death SFX sequence with delays (hit -> inflate -> explode)
+            // Crossfade to death music is now handled separately via FadeInDeathMusic()
+            // when GameOver screen appears
             StartCoroutine(DeathSequenceRoutine());
         }
 
@@ -450,6 +564,8 @@ namespace PowerPulse.Core
 
         private IEnumerator CrossfadeRoutine(MusicTrack targetTrack, float duration)
         {
+            Debug.Log($"[AudioManager] CrossfadeRoutine START: target={targetTrack.Id}, clip={targetTrack.Clip.name}, duration={duration}s, activeVol={m_ActiveMusicSource.volume}");
+
             // Prepare next source
             m_NextMusicSource.clip = targetTrack.Clip;
             m_NextMusicSource.loop = targetTrack.Loop;
@@ -483,10 +599,58 @@ namespace PowerPulse.Core
             m_CurrentMusicId = targetTrack.Id;
 
             m_CrossfadeRoutine = null;
+            Debug.Log($"[AudioManager] CrossfadeRoutine COMPLETE: currentTrack={m_CurrentMusicId}, activeVol={m_ActiveMusicSource.volume}");
+        }
+
+        /// <summary>
+        /// Fades out a music source to zero volume.
+        /// </summary>
+        private IEnumerator FadeOutRoutine(AudioSource source, float duration)
+        {
+            Debug.Log($"[AudioManager] FadeOutRoutine START: source={source.name}, duration={duration}s, startVolume={source.volume}");
+            float elapsed = 0f;
+            float startVolume = source.volume;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float eased = 1f - (1f - t) * (1f - t); // Ease out
+                source.volume = Mathf.Lerp(startVolume, 0f, eased);
+                yield return null;
+            }
+
+            source.volume = 0f;
+            source.Stop();
+            m_CrossfadeRoutine = null;
+            Debug.Log($"[AudioManager] FadeOutRoutine COMPLETE: source={source.name}, stopped={!source.isPlaying}");
+        }
+
+        /// <summary>
+        /// Fades in a music source from zero to target volume.
+        /// </summary>
+        private IEnumerator FadeInRoutine(AudioSource source, float targetVolume, float duration)
+        {
+            Debug.Log($"[AudioManager] FadeInRoutine START: source={source.name}, duration={duration}s, targetVolume={targetVolume}, clip={(source.clip != null ? source.clip.name : "NULL")}");
+            float elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float eased = 1f - (1f - t) * (1f - t); // Ease out
+                source.volume = Mathf.Lerp(0f, targetVolume, eased);
+                yield return null;
+            }
+
+            source.volume = targetVolume;
+            m_CrossfadeRoutine = null;
+            Debug.Log($"[AudioManager] FadeInRoutine COMPLETE: source={source.name}, finalVolume={source.volume}");
         }
 
         private void ShuffleDeck()
         {
+            Debug.Log($"[AudioManager] ShuffleDeck: BEFORE = {string.Join(",", m_GameplayDeck)}");
             // Fisher-Yates shuffle
             for (int i = m_GameplayDeck.Count - 1; i > 0; i--)
             {
@@ -494,6 +658,7 @@ namespace PowerPulse.Core
                 (m_GameplayDeck[i], m_GameplayDeck[j]) = (m_GameplayDeck[j], m_GameplayDeck[i]);
             }
             m_DeckIndex = 0;
+            Debug.Log($"[AudioManager] ShuffleDeck: AFTER  = {string.Join(",", m_GameplayDeck)}");
         }
 
         #endregion
@@ -502,21 +667,67 @@ namespace PowerPulse.Core
 
         private IEnumerator DeathSequenceRoutine()
         {
-            // Wait a tiny bit for crossfade to start
-            yield return new WaitForSecondsRealtime(0.1f);
+            float hitDelay = m_VfxConfig != null ? m_VfxConfig.DeathHitDelay : 0f;
+            float inflateDelay = m_VfxConfig != null ? m_VfxConfig.DeathInflateDelay : 0.15f;
+            float explodeDelay = m_VfxConfig != null ? m_VfxConfig.DeathExplodeDelay : 0.2f;
+            float inflateSfxDuration = m_VfxConfig != null ? m_VfxConfig.DeathInflateSfxDuration : 0f;
+            bool waitForInflateSfx = m_VfxConfig != null ? m_VfxConfig.DeathWaitForInflateSfx : true;
+
+            Debug.Log($"[AudioManager] DeathSequenceRoutine START: hitDelay={hitDelay}s, inflateDelay={inflateDelay}s, explodeDelay={explodeDelay}s, inflateSfxDuration={inflateSfxDuration}s, waitForInflateSfx={waitForInflateSfx}");
+
+            // Wait for initial delay before Death_Hit
+            if (hitDelay > 0f)
+            {
+                Debug.Log($"[AudioManager] DeathSequenceRoutine: waiting {hitDelay}s before Death_Hit");
+                yield return new WaitForSecondsRealtime(hitDelay);
+            }
 
             // Death_Hit
+            Debug.Log($"[AudioManager] DeathSequenceRoutine: PLAYING Death_Hit");
             PlaySfx(SfxId.Death_Hit);
 
-            yield return new WaitForSecondsRealtime(c_DeathHitToInflateDelay);
+            // Wait for inflate delay
+            Debug.Log($"[AudioManager] DeathSequenceRoutine: waiting {inflateDelay}s before Death_Inflate");
+            yield return new WaitForSecondsRealtime(inflateDelay);
 
             // Death_Inflate
+            Debug.Log($"[AudioManager] DeathSequenceRoutine: PLAYING Death_Inflate");
             PlaySfx(SfxId.Death_Inflate);
 
-            yield return new WaitForSecondsRealtime(c_DeathInflateToExplodeDelay);
+            // Wait for inflate SFX to finish (if enabled) or use explode delay
+            float waitTime = explodeDelay;
+            if (waitForInflateSfx)
+            {
+                // Try to get clip length from catalog
+                float clipLength = 0f;
+                if (m_Catalog != null)
+                {
+                    var entry = m_Catalog.GetSfxEntry(SfxId.Death_Inflate);
+                    if (entry != null && entry.Clip != null)
+                    {
+                        clipLength = entry.Clip.length;
+                    }
+                }
+
+                // Use configured duration if > 0, otherwise use clip length
+                waitTime = inflateSfxDuration > 0f ? inflateSfxDuration : clipLength;
+                Debug.Log($"[AudioManager] DeathSequenceRoutine: waiting for inflate SFX to finish (configured={inflateSfxDuration}s, clipLength={clipLength}s, using={waitTime}s)");
+            }
+            else
+            {
+                Debug.Log($"[AudioManager] DeathSequenceRoutine: waiting explodeDelay={explodeDelay}s before Death_Explode");
+            }
+
+            if (waitTime > 0f)
+            {
+                yield return new WaitForSecondsRealtime(waitTime);
+            }
 
             // Death_Explode
+            Debug.Log($"[AudioManager] DeathSequenceRoutine: PLAYING Death_Explode");
             PlaySfx(SfxId.Death_Explode);
+
+            Debug.Log($"[AudioManager] DeathSequenceRoutine COMPLETE");
         }
 
         #endregion

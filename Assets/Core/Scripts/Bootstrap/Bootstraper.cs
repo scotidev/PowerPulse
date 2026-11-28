@@ -59,23 +59,38 @@ namespace PowerPulse.Core
             saveManager.Load();
 
             // --- Audio Manager ---
-            // Needs a MonoBehaviour host for AudioSources.
-            GameObject audioObject = new GameObject("Audio Manager");
-            AudioManager audioManager = audioObject.AddComponent<AudioManager>();
-            Object.DontDestroyOnLoad(audioObject);
-            
-            // Initialize with catalog from BootstrapConfig
-            if (config != null && config.AudioCatalog != null)
-            {
-                audioManager.Initialize(config.AudioCatalog);
-            }
-            else
-            {
-                Debug.LogWarning("[Bootstraper] AudioCatalog not set in BootstrapConfig. AudioManager will not have clips.");
-            }
-            
-            ServiceLocator.Current.Register<IAudioService>(audioManager);
-            ApplySettingsToAudio(saveManager, audioManager);
+                        // Needs a MonoBehaviour host for AudioSources.
+                        GameObject audioObject = new GameObject("Audio Manager");
+                        AudioManager audioManager = audioObject.AddComponent<AudioManager>();
+                        Object.DontDestroyOnLoad(audioObject);
+
+                        // Load VFX Config
+                        Config_VFX vfxConfig = Resources.Load<Config_VFX>("VFXSettings");
+                        if (vfxConfig == null)
+                        {
+                            Debug.LogWarning("[Bootstraper] VFXSettings (Config_VFX) not found in Resources. Death timing will use defaults.");
+                        }
+                        else
+                        {
+                            Debug.Log($"[Bootstraper] VFXSettings loaded: {vfxConfig.name}");
+                            Debug.Log($"[Bootstraper]   ExpansionDuration: {vfxConfig.ExpansionDuration}s");
+                            Debug.Log($"[Bootstraper]   DeathInflateSfxDuration: {vfxConfig.DeathInflateSfxDuration}s");
+                            Debug.Log($"[Bootstraper]   DeathWaitForInflateSfx: {vfxConfig.DeathWaitForInflateSfx}");
+                        }
+
+                        // Initialize with catalog from BootstrapConfig
+                        if (config != null && config.AudioCatalog != null)
+                        {
+                            audioManager.Initialize(config.AudioCatalog, vfxConfig: vfxConfig);
+                        }
+                        else
+                        {
+                            Debug.LogWarning("[Bootstraper] AudioCatalog not set in BootstrapConfig. AudioManager will not have clips.");
+                            audioManager.Initialize(null, vfxConfig: vfxConfig);
+                        }
+
+                        ServiceLocator.Current.Register<IAudioService>(audioManager);
+                        ApplySettingsToAudio(saveManager, audioManager);
 
             // --- UI Manager ---
             // Instantiated from a prefab referenced in BootstrapConfig so the panel

@@ -139,6 +139,34 @@ namespace PowerPulse.Core
         [SerializeField, Tooltip("If true, death VFX particles persist frozen at timeScale=0 until next run.")]
         private bool m_DeathVfxPersistOnGameOver = true;
 
+        [Header("Death Audio Timing")]
+        [SerializeField, Tooltip("Fade out duration for gameplay music on death (seconds).")]
+        private float m_DeathMusicFadeOutDuration = 1.5f;
+
+        [SerializeField, Tooltip("Fade in duration for death music (seconds).")]
+        private float m_DeathMusicFadeInDuration = 1f;
+
+        [SerializeField, Tooltip("Delay before Death_Hit SFX plays after collision (seconds).")]
+        private float m_DeathHitDelay = 0f;
+
+        [SerializeField, Tooltip("Delay between Death_Hit and Death_Inflate SFX (seconds).")]
+        private float m_DeathInflateDelay = 0.15f;
+
+        [SerializeField, Tooltip("Delay between Death_Inflate and Death_Explode SFX (seconds).")]
+        private float m_DeathExplodeDelay = 0.2f;
+
+        [SerializeField, Tooltip("Duration of Death_Inflate SFX (seconds). If > 0, overrides clip length. Explode waits for this duration.")]
+        private float m_DeathInflateSfxDuration = 0f;
+
+        [SerializeField, Tooltip("If true, Death_Explode waits for Death_Inflate SFX to finish playing before starting.")]
+        private bool m_DeathWaitForInflateSfx = true;
+
+        [SerializeField, Tooltip("Duration of death music before it starts looping (seconds). 0 = immediate loop.")]
+        private float m_DeathMusicIntroDuration = 0f;
+
+        [SerializeField, Tooltip("If true, death music crossfade waits for SFX sequence to complete before starting fade in.")]
+        private bool m_WaitForSFXBeforeDeathMusic = false;
+
         [Header("Pooling")]
         [SerializeField, Tooltip("How many collect VFX instances are pre-created.")]
         private int m_CollectPrewarm = 8;
@@ -291,6 +319,33 @@ namespace PowerPulse.Core
 
         /// <summary>If true, death VFX particles persist frozen at timeScale=0 until next run.</summary>
         public bool DeathVfxPersistOnGameOver => m_DeathVfxPersistOnGameOver;
+
+        /// <summary>Fade out duration for gameplay music on death (seconds).</summary>
+        public float DeathMusicFadeOutDuration => m_DeathMusicFadeOutDuration;
+
+        /// <summary>Fade in duration for death music (seconds).</summary>
+        public float DeathMusicFadeInDuration => m_DeathMusicFadeInDuration;
+
+        /// <summary>Delay before Death_Hit SFX plays after collision (seconds).</summary>
+        public float DeathHitDelay => m_DeathHitDelay;
+
+        /// <summary>Delay between Death_Hit and Death_Inflate SFX (seconds).</summary>
+        public float DeathInflateDelay => m_DeathInflateDelay;
+
+        /// <summary>Delay between Death_Inflate and Death_Explode SFX (seconds).</summary>
+        public float DeathExplodeDelay => m_DeathExplodeDelay;
+
+        /// <summary>Duration of Death_Inflate SFX (seconds). If > 0, overrides clip length. Explode waits for this duration.</summary>
+        public float DeathInflateSfxDuration => m_DeathInflateSfxDuration;
+
+        /// <summary>If true, Death_Explode waits for Death_Inflate SFX to finish playing before starting.</summary>
+        public bool DeathWaitForInflateSfx => m_DeathWaitForInflateSfx;
+
+        /// <summary>Duration of death music before it starts looping (seconds). 0 = immediate loop.</summary>
+        public float DeathMusicIntroDuration => m_DeathMusicIntroDuration;
+
+        /// <summary>If true, death music crossfade waits for SFX sequence to complete before starting fade in.</summary>
+        public bool WaitForSFXBeforeDeathMusic => m_WaitForSFXBeforeDeathMusic;
 
         /// <summary>How many death VFX instances to prewarm.</summary>
         public int DeathPrewarm => m_DeathPrewarm;

@@ -27,6 +27,19 @@ namespace PowerPulse.Core
         /// <returns>The next gameplay MusicId.</returns>
         MusicId GetNextGameplayTrack();
 
+        /// <summary>
+        /// Fades out the currently playing gameplay music (called on collision/death).
+        /// Does not start any new music - just fades out current.
+        /// </summary>
+        /// <param name="duration">Fade out duration in seconds.</param>
+        void FadeOutGameplayMusic(float duration = 1.5f);
+
+        /// <summary>
+        /// Fades in the death music (called when GameOver screen appears).
+        /// </summary>
+        /// <param name="duration">Fade in duration in seconds.</param>
+        void FadeInDeathMusic(float duration = 1f);
+
         #endregion
 
         #region SFX

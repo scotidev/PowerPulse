@@ -45,6 +45,9 @@ namespace PowerPulse.Core
         [SerializeField, Tooltip("Spawn manager reset when a new run starts (optional, assigned automatically when empty).")]
         private SpawnManager m_SpawnManager;
 
+        [SerializeField, Tooltip("VFX config with death sequence timing (optional, loaded from Resources if empty).")]
+        private Config_VFX m_VfxConfig;
+
         [Header("Starting Color")]
 
         [SerializeField, Tooltip("Color the player starts the run with.")]
@@ -518,7 +521,10 @@ namespace PowerPulse.Core
             SaveBestScore();
             OnPlayerDied?.Invoke(m_KillingObstacle);
 
-            // Play death sequence (crossfade to death music + SFX sequence)
+            // Fade out gameplay music on collision (death music starts later when GameOver screen appears)
+            m_AudioService?.FadeOutGameplayMusic(1.5f);
+
+            // Play death SFX sequence (hit -> inflate -> explode)
             m_AudioService?.PlayDeathSequence();
         }
 

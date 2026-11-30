@@ -12,23 +12,25 @@ Match your sphere's color to collect an obstacle and score points. Touch a diffe
 
 There is no story and no tutorial: the first run is the full experience. Chase your best score, restart instantly, and try again.
 
+![Capa do Game](/Assets/UI/Images/Capa.jpg)
+
 ## How to play
 
 ### Keyboard
 
-| Action | Control |
-| --- | --- |
-| Dash left | `A` or `←` |
-| Dash right | `D` or `→` |
-| Jump | `Space` (also `W` or `↑`) |
+| Action     | Control                   |
+| ---------- | ------------------------- |
+| Dash left  | `A` or `←`                |
+| Dash right | `D` or `→`                |
+| Jump       | `Space` (also `W` or `↑`) |
 
 ### Touch
 
-| Action | Control |
-| --- | --- |
-| Dash left | Tap the left half of the screen |
+| Action     | Control                          |
+| ---------- | -------------------------------- |
+| Dash left  | Tap the left half of the screen  |
 | Dash right | Tap the right half of the screen |
-| Jump | Swipe up |
+| Jump       | Swipe up                         |
 
 ### Basic rules
 

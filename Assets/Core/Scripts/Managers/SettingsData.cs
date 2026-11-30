@@ -16,8 +16,5 @@ namespace PowerPulse.Core
 
         /// <summary>SFX volume, normalized between 0 and 1.</summary>
         public float SfxVolume = 0.5f;
-
-        /// <summary>Whether the audio output is muted.</summary>
-        public bool IsMuted;
     }
 }

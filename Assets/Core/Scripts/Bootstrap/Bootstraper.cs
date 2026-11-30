@@ -124,7 +124,6 @@ namespace PowerPulse.Core
             audioManager.SetMasterVolume(settings.MasterVolume);
             audioManager.SetMusicVolume(settings.MusicVolume);
             audioManager.SetSfxVolume(settings.SfxVolume);
-            audioManager.SetMuted(settings.IsMuted);
         }
 
         #endregion

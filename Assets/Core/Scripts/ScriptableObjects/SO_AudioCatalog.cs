@@ -68,7 +68,7 @@ namespace PowerPulse.Audio
     }
 
     /// <summary>
-    /// Music track data: clip, loop flag and default volume.
+    /// Music track data: clip, loop flag, default volume and mixer group.
     /// </summary>
     [System.Serializable]
     public class MusicTrack
@@ -84,6 +84,9 @@ namespace PowerPulse.Audio
 
         [Range(0f, 1f), Tooltip("Default volume multiplier (0-1). Applied on top of the mixer Music volume.")]
         public float DefaultVolume = 1f;
+
+        [Tooltip("Mixer group to route this music through (typically the Music group).")]
+        public AudioMixerGroup MixerGroup;
     }
 
     /// <summary>

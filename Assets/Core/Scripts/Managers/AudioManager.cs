@@ -18,9 +18,6 @@ namespace PowerPulse.Core
     {
         #region STATIC
 
-        /// <summary>Mixer parameter that silences the output.</summary>
-        private const float c_MutedDecibels = -80f;
-
         /// <summary>Mixer parameter for a linear volume of 1.</summary>
         private const float c_MaxDecibels = 0f;
 
@@ -101,6 +98,9 @@ namespace PowerPulse.Core
         private AudioSource m_TickSource;
         private bool m_TickPlaying = false;
 
+        /// <summary>Cached SFX mixer group for routing all SFX through the mixer.</summary>
+        private AudioMixerGroup m_SfxMixerGroup;
+
         #endregion
 
         #region UNITY CALLBACKS
@@ -141,6 +141,21 @@ namespace PowerPulse.Core
                         m_Mixer = mixer;
                     }
                     ValidateMixer();
+
+                    // Assign SFX mixer group to all pooled SFX sources
+                    if (m_SfxMixerGroup != null)
+                    {
+                        for (int i = 0; i < m_SfxPool.Count; i++)
+                        {
+                            m_SfxPool[i].outputAudioMixerGroup = m_SfxMixerGroup;
+                        }
+
+                        // Assign to tick source
+                        if (m_TickSource != null)
+                        {
+                            m_TickSource.outputAudioMixerGroup = m_SfxMixerGroup;
+                        }
+                    }
 
                     // Shuffle gameplay deck on initialization so first track is random
                     ShuffleDeck();
@@ -221,6 +236,20 @@ namespace PowerPulse.Core
                     {
                         Debug.LogWarning($"[AudioManager] Mixer is missing exposed parameters. Master: {hasMaster}, Music: {hasMusic}, Sfx: {hasSfx}.");
                     }
+
+                    // Cache SFX mixer group for routing all SFX through the mixer
+                    if (m_MixerUsable && m_SfxMixerGroup == null)
+                    {
+                        var sfxGroups = m_Mixer.FindMatchingGroups("SFX");
+                        if (sfxGroups.Length > 0)
+                        {
+                            m_SfxMixerGroup = sfxGroups[0];
+                        }
+                        else
+                        {
+                            Debug.LogWarning("[AudioManager] No 'SFX' mixer group found in AudioMixer.");
+                        }
+                    }
                 }
 
         private bool HasParameter(string name)
@@ -270,6 +299,11 @@ namespace PowerPulse.Core
             m_ActiveMusicSource.clip = track.Clip;
             m_ActiveMusicSource.loop = track.Loop;
             m_ActiveMusicSource.volume = track.DefaultVolume;
+            // Route music through the mixer group from the catalog (Music group)
+            if (track.MixerGroup != null)
+            {
+                m_ActiveMusicSource.outputAudioMixerGroup = track.MixerGroup;
+            }
             m_ActiveMusicSource.Play();
 
             m_NextMusicSource.Stop();
@@ -376,6 +410,11 @@ namespace PowerPulse.Core
                     m_NextMusicSource.clip = track.Clip;
                     m_NextMusicSource.loop = track.Loop;
                     m_NextMusicSource.volume = 0f;
+                    // Route music through the mixer group from the catalog (Music group)
+                    if (track.MixerGroup != null)
+                    {
+                        m_NextMusicSource.outputAudioMixerGroup = track.MixerGroup;
+                    }
                     m_NextMusicSource.Play();
 
                     // Fade in
@@ -426,7 +465,8 @@ namespace PowerPulse.Core
                     source.clip = clip;
                     source.volume = volume;
                     source.pitch = pitch;
-                    source.outputAudioMixerGroup = mixerGroup;
+                    // Use provided mixer group, or fall back to cached SFX mixer group to keep routing consistent
+                    source.outputAudioMixerGroup = mixerGroup ?? m_SfxMixerGroup;
                     source.Play();
                 }
 
@@ -507,17 +547,6 @@ namespace PowerPulse.Core
                     SetDecibels(m_SfxParameter, ToDecibels(volume));
                 }
 
-                public void SetMuted(bool muted)
-                {
-                    if (m_Mixer == null || !m_MixerUsable)
-                    {
-                        return;
-                    }
-
-                    float targetDb = muted ? c_MutedDecibels : m_LastMasterDecibels;
-                    m_Mixer.SetFloat(m_MasterParameter, targetDb);
-                }
-
                 #endregion
 
         #region PRIVATE METHODS - MUSIC HELPERS
@@ -533,6 +562,11 @@ namespace PowerPulse.Core
                     m_NextMusicSource.clip = targetTrack.Clip;
                     m_NextMusicSource.loop = targetTrack.Loop;
                     m_NextMusicSource.volume = 0f;
+                    // Route music through the mixer group from the catalog (Music group)
+                    if (targetTrack.MixerGroup != null)
+                    {
+                        m_NextMusicSource.outputAudioMixerGroup = targetTrack.MixerGroup;
+                    }
                     m_NextMusicSource.Play();
 
                     float elapsed = 0f;
@@ -689,6 +723,11 @@ namespace PowerPulse.Core
                     // Pool exhausted - expand dynamically (rare)
                     AudioSource newSource = gameObject.AddComponent<AudioSource>();
                     newSource.playOnAwake = false;
+                    // Assign SFX mixer group to new source
+                    if (m_SfxMixerGroup != null)
+                    {
+                        newSource.outputAudioMixerGroup = m_SfxMixerGroup;
+                    }
                     m_SfxPool.Add(newSource);
                     return newSource;
                 }

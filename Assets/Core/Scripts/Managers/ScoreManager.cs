@@ -96,6 +96,9 @@ namespace PowerPulse.Core
         /// <summary>Whether a boost is currently active.</summary>
         public bool HasBoost => m_BoostColors.Count > 0;
 
+        /// <summary>Whether the run is currently active (not ended by death).</summary>
+        public bool IsRunActive => m_IsRunActive;
+
         /// <summary>Points accumulated in the current run.</summary>
         public int Score => m_Score;
 

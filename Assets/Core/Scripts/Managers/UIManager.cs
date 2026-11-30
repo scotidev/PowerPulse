@@ -109,9 +109,6 @@ namespace PowerPulse.Core
         [SerializeField, Tooltip("SFX volume slider (0-100).")]
         private Slider m_SfxSlider;
 
-        [SerializeField, Tooltip("Mute toggle.")]
-        private Toggle m_MuteToggle;
-
         /// <summary>Prevents ApplyOptionsToAudio from firing when programmatically setting slider values.</summary>
         private bool m_IsApplyingSettings = false;
 
@@ -301,7 +298,6 @@ namespace PowerPulse.Core
             if (m_MasterSlider != null) m_MasterSlider.value = PercentFromNormalized(settings.MasterVolume);
             if (m_MusicSlider != null) m_MusicSlider.value = PercentFromNormalized(settings.MusicVolume);
             if (m_SfxSlider != null) m_SfxSlider.value = PercentFromNormalized(settings.SfxVolume);
-            if (m_MuteToggle != null) m_MuteToggle.isOn = settings.IsMuted;
 
             m_IsApplyingSettings = false;
         }
@@ -314,7 +310,6 @@ namespace PowerPulse.Core
             if (m_MasterSlider != null) result.MasterVolume = NormalizedFromPercent(m_MasterSlider.value);
             if (m_MusicSlider != null) result.MusicVolume = NormalizedFromPercent(m_MusicSlider.value);
             if (m_SfxSlider != null) result.SfxVolume = NormalizedFromPercent(m_SfxSlider.value);
-            if (m_MuteToggle != null) result.IsMuted = m_MuteToggle.isOn;
 
             return result;
         }
@@ -383,7 +378,6 @@ namespace PowerPulse.Core
             if (m_MasterSlider != null) m_MasterSlider.onValueChanged.AddListener(_ => { if (!m_IsApplyingSettings) ApplyOptionsToAudio(); });
             if (m_MusicSlider != null) m_MusicSlider.onValueChanged.AddListener(_ => { if (!m_IsApplyingSettings) ApplyOptionsToAudio(); });
             if (m_SfxSlider != null) m_SfxSlider.onValueChanged.AddListener(_ => { if (!m_IsApplyingSettings) ApplyOptionsToAudio(); });
-            if (m_MuteToggle != null) m_MuteToggle.onValueChanged.AddListener(_ => { if (!m_IsApplyingSettings) ApplyOptionsToAudio(); });
         }
 
         /// <summary>
@@ -691,7 +685,6 @@ namespace PowerPulse.Core
             m_AudioService?.SetMasterVolume(settings.MasterVolume);
             m_AudioService?.SetMusicVolume(settings.MusicVolume);
             m_AudioService?.SetSfxVolume(settings.SfxVolume);
-            m_AudioService?.SetMuted(settings.IsMuted);
         }
 
         /// <summary>

@@ -94,10 +94,6 @@ namespace PowerPulse.Core
         /// <param name="volume">Volume normalized between 0 and 1.</param>
         void SetSfxVolume(float volume);
 
-        /// <summary>Enables or disables the audio output.</summary>
-        /// <param name="muted">True to mute, false to unmute.</param>
-        void SetMuted(bool muted);
-
         #endregion
     }
 }

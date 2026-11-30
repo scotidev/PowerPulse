@@ -38,6 +38,10 @@ namespace PowerPulse.Player
         [SerializeField, Tooltip("Child GameObject shown while CollectAllColors boost is active.")]
         private GameObject m_CollectAllColorsVisual;
 
+        [Header("Trail")]
+        [SerializeField, Tooltip("Trail renderer that should match the player color during dash.")]
+        private TrailRenderer m_TrailRenderer;
+
         [Header("Boost Blink")]
 
         [SerializeField, Tooltip("Seconds between color swaps at the start of the boost.")]
@@ -57,6 +61,7 @@ namespace PowerPulse.Player
         #region FIELDS
 
         private Material m_MaterialInstance;
+        private Material m_TrailMaterialInstance;
         private PlayerDeath m_Death;
         private readonly List<ColorId> m_BoostColors = new List<ColorId>();
         private float m_BoostBlinkTimer;
@@ -97,6 +102,12 @@ namespace PowerPulse.Player
             if (m_Renderer != null)
             {
                 m_MaterialInstance = m_Renderer.material;
+            }
+
+            // Cache trail material instance to avoid creating multiple clones
+            if (m_TrailRenderer != null)
+            {
+                m_TrailMaterialInstance = m_TrailRenderer.material;
             }
 
             if (m_ShieldVisual != null)
@@ -294,6 +305,14 @@ namespace PowerPulse.Player
             m_MaterialInstance.color = color;
             m_MaterialInstance.SetColor("_BaseColor", color);
             m_MaterialInstance.SetColor("_EmissionColor", color * emission);
+
+            // Also update trail renderer if assigned (using cached material instance)
+            if (m_TrailMaterialInstance != null)
+            {
+                m_TrailMaterialInstance.color = color;
+                m_TrailMaterialInstance.SetColor("_BaseColor", color);
+                m_TrailMaterialInstance.SetColor("_EmissionColor", color * emission);
+            }
         }
 
         /// <summary>

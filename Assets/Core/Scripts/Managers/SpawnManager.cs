@@ -551,6 +551,12 @@ namespace PowerPulse.Core
                 return;
             }
 
+            // Ignore power-up collection if the run has ended (player died)
+            if (!m_ScoreManager.IsRunActive)
+            {
+                return;
+            }
+
             SO_PowerUpCatalog.PowerUpEntry entry = powerUp.Entry;
 
             if (entry == null)

@@ -56,6 +56,12 @@ namespace PowerPulse.Player
         [SerializeField, Tooltip("Minimum vertical swipe distance (in pixels) to jump.")]
         private float m_SwipeThreshold = 50f;
 
+        [SerializeField, Tooltip("Minimum horizontal swipe distance (in pixels) to dash.")]
+        private float m_DashSwipeThreshold = 40f;
+
+        [SerializeField, Tooltip("Ratio to determine dominant direction. Vertical must exceed horizontal * this ratio to jump (and vice versa for dash).")]
+        private float m_DirectionDominanceRatio = 1.5f;
+
         [Header("Air Movement")]
         [SerializeField, Tooltip("If true, dash completes instantly while airborne (snappy lane change mid-jump).")]
         private bool m_InstantDashInAir = true;
@@ -76,6 +82,10 @@ namespace PowerPulse.Player
         private int m_TargetLane;
         private bool m_IsGrounded;
         private IGameManager m_GameManager;
+
+        // Touch gesture tracking
+        private Vector2 m_TouchStartPos;
+        private bool m_TouchTracking = false;
 
         // Audio
         private IAudioService m_AudioService;
@@ -263,15 +273,43 @@ namespace PowerPulse.Player
 
             TouchControl touch = touchscreen.primaryTouch;
 
+            // Touch began - record start position
             if (touch.press.wasPressedThisFrame)
             {
-                Vector2 position = touch.position.ReadValue();
-                Dash(position.x < Screen.width * 0.5f ? -1 : 1);
+                m_TouchStartPos = touch.position.ReadValue();
+                m_TouchTracking = true;
+                return;
             }
 
-            if (touch.delta.ReadValue().y > m_SwipeThreshold)
+            // Touch ended or cancelled - evaluate gesture
+            if (m_TouchTracking && (touch.press.wasReleasedThisFrame || !touch.press.isPressed))
             {
-                Jump();
+                m_TouchTracking = false;
+
+                Vector2 endPos = touch.position.ReadValue();
+                Vector2 delta = endPos - m_TouchStartPos;
+                float absDeltaX = Mathf.Abs(delta.x);
+                float absDeltaY = Mathf.Abs(delta.y);
+
+                // Check for dominant vertical swipe (jump)
+                if (absDeltaY > m_SwipeThreshold && absDeltaY > absDeltaX * m_DirectionDominanceRatio)
+                {
+                    Jump();
+                    return;
+                }
+
+                // Check for dominant horizontal swipe (dash)
+                if (absDeltaX > m_DashSwipeThreshold && absDeltaX > absDeltaY * m_DirectionDominanceRatio)
+                {
+                    Dash(delta.x > 0 ? 1 : -1);
+                    return;
+                }
+
+                // Tap (too short for swipe) - dash based on tap position (left/right screen)
+                if (absDeltaX < m_DashSwipeThreshold && absDeltaY < m_SwipeThreshold)
+                {
+                    Dash(m_TouchStartPos.x < Screen.width * 0.5f ? -1 : 1);
+                }
             }
         }
 

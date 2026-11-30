@@ -94,6 +94,13 @@ namespace PowerPulse.Core
         /// <param name="volume">Volume normalized between 0 and 1.</param>
         void SetSfxVolume(float volume);
 
+        /// <summary>
+        /// Applies or removes a muffled (low-pass) effect on the music sources.
+        /// Called when the game is paused/unpaused to make background music sound distant.
+        /// </summary>
+        /// <param name="muffled">True to apply muffling, false to restore normal.</param>
+        void SetMusicMuffled(bool muffled);
+
         #endregion
     }
 }

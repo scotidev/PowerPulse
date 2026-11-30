@@ -16,8 +16,7 @@ namespace PowerPulse.Core
         /// <summary>Fills the game over screen with the final score.</summary>
         /// <param name="score">Score of the finished run.</param>
         /// <param name="bestScore">Best score after the run.</param>
-        /// <param name="isNewRecord">Whether the run beat the record.</param>
-        void ShowGameOver(int score, int bestScore, bool isNewRecord);
+        void ShowGameOver(int score, int bestScore);
 
         /// <summary>Updates the HUD score text.</summary>
         /// <param name="score">Current score.</param>

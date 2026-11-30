@@ -90,9 +90,6 @@ namespace PowerPulse.Core
         [SerializeField, Tooltip("Best score text.")]
         private TextMeshProUGUI m_BestScoreText;
 
-        [SerializeField, Tooltip("New record label, visible only when the record is beaten.")]
-        private GameObject m_NewRecordText;
-
         [SerializeField, Tooltip("Retry button.")]
         private Button m_RetryButton;
 
@@ -147,8 +144,8 @@ namespace PowerPulse.Core
         private InputAction m_ConfirmAction;
         private InputAction m_CancelAction;
 
-        /// <summary>Whether the run that just ended beat the record.</summary>
-        private bool m_IsNewRecord;
+        /// <summary>Previous game state to detect pause/unpause transitions.</summary>
+        private GameState m_PreviousGameState = GameState.MainMenu;
 
         /// <summary>Panel of the current game state (the base screen).</summary>
         private UIPanel m_StatePanel = UIPanel.MainMenu;
@@ -266,11 +263,10 @@ namespace PowerPulse.Core
         }
 
         /// <inheritdoc />
-        public void ShowGameOver(int score, int bestScore, bool isNewRecord)
+        public void ShowGameOver(int score, int bestScore)
         {
             if (m_FinalScoreText != null) m_FinalScoreText.text = score.ToString();
             if (m_BestScoreText != null) m_BestScoreText.text = bestScore.ToString();
-            if (m_NewRecordText != null) m_NewRecordText.SetActive(isNewRecord);
         }
 
         /// <inheritdoc />
@@ -392,6 +388,24 @@ namespace PowerPulse.Core
         /// <param name="state">New global game state.</param>
         private void HandleStateChanged(GameState state)
         {
+            // Detect pause/unpause transitions for music muffling
+            bool wasPaused = m_PreviousGameState == GameState.Paused;
+            bool isPaused = state == GameState.Paused;
+
+            if (!wasPaused && isPaused)
+            {
+                // Game just paused - muffle music
+                m_AudioService?.SetMusicMuffled(true);
+            }
+            else if (wasPaused && !isPaused)
+            {
+                // Game just unpaused (to Playing, MainMenu, or GameOver) - restore music
+                // GameOver has its own music (FadeInDeathMusic), so restore there too
+                m_AudioService?.SetMusicMuffled(false);
+            }
+
+            m_PreviousGameState = state;
+
             switch (state)
             {
                 case GameState.MainMenu:
@@ -442,13 +456,11 @@ namespace PowerPulse.Core
         private void SubscribeSceneSystems()
         {
             // A new run starts from zero, so the previous run's record no longer applies.
-            m_IsNewRecord = false;
 
             if (m_ScoreManager != null)
             {
                 m_ScoreManager.OnScoreChanged += SetHudScore;
                 m_ScoreManager.OnPlayerDied += HandlePlayerDied;
-                m_ScoreManager.OnRecordBeaten += HandleRecordBeaten;
             }
 
             if (m_RunManager != null)
@@ -468,7 +480,6 @@ namespace PowerPulse.Core
             {
                 m_ScoreManager.OnScoreChanged -= SetHudScore;
                 m_ScoreManager.OnPlayerDied -= HandlePlayerDied;
-                m_ScoreManager.OnRecordBeaten -= HandleRecordBeaten;
             }
 
             if (m_RunManager != null)
@@ -642,8 +653,12 @@ namespace PowerPulse.Core
         /// <param name="overlay">Overlay to show.</param>
         private void ShowOverlay(UIPanel overlay)
         {
-            // Remember the current state panel so we can restore it when closing
-            m_PreviousStatePanel = m_StatePanel;
+            // Only remember the previous state panel if no overlay is currently open.
+            // This preserves the original state when nesting overlays (e.g. Pause → Options → Controls).
+            if (m_OverlayPanel == UIPanel.HUD)
+            {
+                m_PreviousStatePanel = m_StatePanel;
+            }
 
             // When opening an overlay from the Pause screen, hide the Pause panel
             // so the overlay doesn't overlap confusingly.
@@ -695,8 +710,6 @@ namespace PowerPulse.Core
         private void HandlePlayerDied(Obstacle _)
         {
             // Death sequence started - Game Over will be shown at configured progress
-            // Reset the new record flag for the next run
-            m_IsNewRecord = false;
         }
 
         /// <summary>
@@ -729,20 +742,9 @@ namespace PowerPulse.Core
 
                 if (m_ScoreManager != null)
                 {
-                    ShowGameOver(m_ScoreManager.Score, m_ScoreManager.BestScore, m_IsNewRecord);
+                    ShowGameOver(m_ScoreManager.Score, m_ScoreManager.BestScore);
                 }
             }
-        }
-
-        /// <summary>
-        /// Remembers that the run beat the record. Published before
-        /// <c>OnPlayerDied</c>, so comparing the scores afterwards would always
-        /// be true.
-        /// </summary>
-        /// <param name="newRecord">The new record.</param>
-        private void HandleRecordBeaten(int newRecord)
-        {
-            m_IsNewRecord = true;
         }
 
         private void QuitGame()

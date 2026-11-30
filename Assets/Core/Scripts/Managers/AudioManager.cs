@@ -547,6 +547,56 @@ namespace PowerPulse.Core
                     SetDecibels(m_SfxParameter, ToDecibels(volume));
                 }
 
+                /// <summary>
+                /// Applies or removes a muffled (low-pass) effect on the music sources.
+                /// Called when the game is paused/unpaused to make background music sound distant.
+                /// </summary>
+                /// <param name="muffled">True to apply muffling, false to restore normal.</param>
+                public void SetMusicMuffled(bool muffled)
+                {
+                    if (m_MusicSourceA != null)
+                    {
+                        var filter = m_MusicSourceA.GetComponent<AudioLowPassFilter>();
+                        if (muffled)
+                        {
+                            if (filter == null)
+                            {
+                                filter = m_MusicSourceA.gameObject.AddComponent<AudioLowPassFilter>();
+                            }
+                            filter.cutoffFrequency = 1500f; // Muffled/distant sound
+                            filter.lowpassResonanceQ = 1f;
+                        }
+                        else
+                        {
+                            if (filter != null)
+                            {
+                                Destroy(filter);
+                            }
+                        }
+                    }
+
+                    if (m_MusicSourceB != null)
+                    {
+                        var filter = m_MusicSourceB.GetComponent<AudioLowPassFilter>();
+                        if (muffled)
+                        {
+                            if (filter == null)
+                            {
+                                filter = m_MusicSourceB.gameObject.AddComponent<AudioLowPassFilter>();
+                            }
+                            filter.cutoffFrequency = 1500f;
+                            filter.lowpassResonanceQ = 1f;
+                        }
+                        else
+                        {
+                            if (filter != null)
+                            {
+                                Destroy(filter);
+                            }
+                        }
+                    }
+                }
+
                 #endregion
 
         #region PRIVATE METHODS - MUSIC HELPERS
